@@ -1,5 +1,5 @@
 name: Feature request
-about: Propose a traceable, privacy-preserving improvement
+description: Propose a traceable, privacy-preserving improvement
 labels: []
 body:
   - type: textarea
