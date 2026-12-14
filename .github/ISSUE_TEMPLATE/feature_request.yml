@@ -1,0 +1,21 @@
+name: Feature request
+about: Propose a traceable, privacy-preserving improvement
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Engineering problem to solve
+      description: "Describe the underlying need, not private project details."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior and acceptance tests
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Evidence, provenance and data-security considerations
