@@ -18,6 +18,7 @@ function switchTab(tab){
 }
 async function load(){
   const [meta,all] = await Promise.all([api('/api/summary'),api('/api/cases')]);
+  $('#reset').style.display=meta.demo_mode?'':'none';
   $('#metrics').innerHTML=[['Historical cases',meta.cases],['Active editions',meta.active_cases],['Reviewed claims',meta.claims],['Test executions',meta.test_executions]].map(([label,value])=>`<div class="metric"><b>${esc(value)}</b><small>${esc(label)}</small></div>`).join('');
   $('#patchSelect').innerHTML=meta.patches.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
   $('#jiraSelect').innerHTML=all.map(c=>`<option value="${esc(c.issue_key)}">${esc(c.issue_key)} · ${esc(c.title)}</option>`).join('');
@@ -64,7 +65,10 @@ function renderPlan(target,plan){
   html+=`<p class="muted">${esc(plan.coverage_note)}</p><button class="primary export" id="downloadPlan">Download plan JSON</button></div>`;
   html+=`<div class="panel"><div class="panel-title">Candidate test scenarios</div>`;
   html+=plan.generated_tests.map(t=>`<div class="plan-item"><div class="meta">${pill(t.test_id)} ${pill('PROPOSED / NOT RUN','lead')}</div><h3>${esc(t.title)}</h3><p><strong>Condition:</strong> ${esc(t.condition)}</p><p><strong>Expected oracle:</strong> ${esc(t.expected_oracle)}</p><p><strong>Why:</strong> ${esc(t.risk)}</p>${t.trace.map(tr=>`<div class="trace">↳ ${esc(tr.issue_key)} · ${esc(tr.claim_id)} · ${esc(tr.evidence_id)} · ${esc(tr.source_origin)} · ${esc(tr.knowledge_class)}${tr.caveat?' · '+esc(tr.caveat):''}</div>`).join('')}</div>`).join('')||'<p class="muted">No matching reviewed test scenarios for these conditions.</p>';
-  html+='</div>';$(target).innerHTML=html;
+  html+='</div>';
+  if(plan.observed_test_executions?.length){html+='<div class="panel"><div class="panel-title">Historical test observations (not generated tests)</div>';
+    html+=plan.observed_test_executions.map(t=>`<div class="execution">${pill(t.outcome)} <b>${esc(t.test_id)}</b> · ${esc(t.build)} · ${pill(t.verification_status,t.direct_log_verified?'':'lead')}<br>Source: ${esc(t.provenance)} · ${esc(t.source_origin)} · ${esc(t.evidence_id)}</div>`).join('');html+='</div>';}
+  $(target).innerHTML=html;
   $('#downloadPlan').onclick=()=>{
     const blob=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${plan.target}-draft-testplan.json`;a.click();URL.revokeObjectURL(url);
