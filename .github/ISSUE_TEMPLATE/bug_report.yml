@@ -1,0 +1,32 @@
+name: Bug report
+description: Reproducible defect using synthetic data only
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: "Please do not paste internal Jira content, customer artifacts, secrets, or personal information."
+  - type: input
+    id: version
+    attributes:
+      label: Python and OS version
+      placeholder: "Python 3.11, Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps (synthetic fixtures only)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true

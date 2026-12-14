@@ -1,61 +1,116 @@
-# Jira Knowledge Lab — synthetic engineering intelligence demo
+# Jira Knowledge Lab
 
-A **runnable, local-only** proof of concept for the Jira research → engineer-reviewed knowledge → technical cards → patch/single-Jira test-planning architecture.
+**An open-source, offline reference implementation for turning engineering issue evidence into traceable regression-test proposals.**
 
-> **All Jira keys, changelists, patch memberships, tool logs, approvals and test results are fictional examples.** No Synopsys or customer data, credentials, real Jira API, Perforce, LLM, URT, or PV integration is included.
+[![CI](https://github.com/ManishaWijerathne/Jira-Researcher/actions/workflows/tests.yml/badge.svg)](https://github.com/ManishaWijerathne/Jira-Researcher/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-brightgreen.svg)
 
-## Run locally
+A research prototype for engineers who need to answer: **“What previously broke, what evidence supports that conclusion, and which regression scenarios should we test next?”**
 
-Requires **Python 3.11+**. No `pip install` needed.
+Unlike simple vector search over issue summaries, this demo separates **source evidence**, **reviewed knowledge**, **patch membership**, **actual observed executions**, and **candidate test specifications**. It runs locally with **Python's standard library**; no LLM, API key, cloud database, or external service is required.
+
+> **Privacy and scope:** All data committed to this repository is fabricated. No internal or customer Jira reports, RTL, P4 diffs, API credentials or private test logs are included. Imported packs remain local. This is not a production-ready, authenticated integration.
+
+## What you can do
+
+| Feature | Demonstrates |
+| --- | --- |
+| **Explore engineering knowledge** | Search active case cards; inspect provenance, caveats, readable case articles and exact source quotes. |
+| **Draft patch-level regression plans** | Select patch members from explicit manifest relationships, filter by topic, and generate proposed test conditions/oracles with source trace links. |
+| **Draft single-issue plans** | Use a selected case's reviewed claims and suggested scenarios to create an evidence-linked draft. |
+| **Compare validation evidence** | Distinguish a *reported* PV pass from directly checked test logs and keep results from different builds as separate executions. |
+| **Review and revoke** | Append a local review draft and immediately deactivate the published demo edition until reset; no silent fallback. |
+| **Import your own knowledge packs** | Validate strict JSON and cross-record IDs, then atomically import into a separate local SQLite database with no source-code edits. |
+| **Check retrieval behavior** | Run an explicit synthetic test suite with case-level hit@k, recall@k and reciprocal-rank measurements, including negative queries. |
+
+## Quick start: interactive UI
+
+Requires **Python 3.11+**. Zero third-party packages.
 
 ```bash
+git clone https://github.com/ManishaWijerathne/Jira-Researcher.git
+cd Jira-Researcher
 python app.py
 ```
 
-Open **http://127.0.0.1:8765**. The demo stores its SQLite DB under `.local/demo.sqlite3`, ignored by Git. To select a different port: `python app.py --port 8766`.
+Open **http://127.0.0.1:8765** (the server binds to localhost only).
 
-Run tests:
+Try searching `VARIABLE_NAME`, `ExprSize`, `Tcl`, or `CDC`. Under **Patch regression planner**, choose `PATCH-DEMO-A` and topic `waiver`. Download the generated **draft JSON** with its expected oracles and evidence references. For an unverified patch association, try `PATCH-DEMO-B`.
+
+The default UI seeds four fictional cases. Resetting is only available for the sample database and **deletes the demo's review drafts**.
+
+## Portable offline mode: use a JSON knowledge pack
+
+Import a local pack into a separate SQLite database:
+
+```bash
+python oss_cli.py validate-pack demo_data/synthetic_cases.json
+python oss_cli.py --db .local/experiment.sqlite3 init
+python oss_cli.py --db .local/experiment.sqlite3 import-pack demo_data/synthetic_cases.json
+python oss_cli.py --db .local/experiment.sqlite3 search VARIABLE_NAME
+python oss_cli.py --db .local/experiment.sqlite3 plan-patch PATCH-DEMO-A --topic waiver
+python oss_cli.py --db .local/experiment.sqlite3 plan-jira DEMO-102
+python app.py --db .local/experiment.sqlite3
+```
+
+The web UI can display a pre-imported local knowledge pack. The **Reset sandbox** control is disabled for custom databases, and duplicate IDs are rejected rather than overwriting historical case records. See [portable pack format](docs/KNOWLEDGE_PACK.md) for the fields and trust boundaries.
+
+All CLI outputs are JSON, suitable for scripts. Plans include `PROPOSED_NOT_EXECUTED` and independent `observed_test_executions` with evidence classification; **no generated tests are run**.
+
+## Architecture at a glance
+
+```text
+                 VALIDATED KNOWLEDGE PACK (OFFLINE)
+                                |
+            +-------------------+------------------+
+            |                                      |
+   Investigation identity                   Original evidence
+   + source snapshots                      + source provenance
+            |                                      |
+            +-------------------+------------------+
+                                |
+                     Reviewed knowledge cards
+                      + caveats + active edition
+                                |
+                 +--------------+---------------+
+                 |                              |
+          Lexical case search          Exact patch memberships
+                 |                              |
+                 +--------------+---------------+
+                                |
+                    Structured test scenarios
+                  + independent PV/URT records
+                                |
+                    Draft plan JSON + trace
+```
+
+The index is a **discovery mechanism**, not the authoritative engineering record. Exact identifiers, run provenance, and test outcomes stay in relational SQLite tables. Hypotheses and test suggestions require explicit opt-in to factual search. See [architecture and trust boundaries](docs/ARCHITECTURE.md).
+
+## Reproducible evaluation and tests
 
 ```bash
 python -m unittest discover -s tests -v
+python oss_cli.py --db .local/eval.sqlite3 import-pack demo_data/synthetic_cases.json
+python oss_cli.py --db .local/eval.sqlite3 evaluate --k 5
 ```
 
-## What to try
+The checked-in evaluation contains **nine deliberately small fictional queries**. Its results are useful for catching local retrieval regressions; they are **not a scientific benchmark** and do not demonstrate real-world RAG quality or engineering correctness. GitHub Actions runs unit tests and import/evaluation checks on Python 3.11, 3.12 and 3.13.
 
-1. **Knowledge explorer**: search `waiver`, `VARIABLE_NAME`, `ExprSize`, `Tcl`, or `CDC`. By default only synthetic reviewed facts appear. Enable *Include hypotheses* to see uncertainty-labeled leads. Open any case and inspect the article, claims, citation origin, caveats and PV/URT history.
-2. **Patch test planner**: select `PATCH-DEMO-A`, topic `waiver`, then **Generate plan**. It includes `DEMO-101` and `DEMO-102` from the synthetic patch manifest and excludes unrelated `DEMO-104`. Download the traceable, unexecuted test-plan JSON.
-3. **Unverified links**: select `PATCH-DEMO-B`. `DEMO-101` is shown only as an unverified association; it is not counted as part of the patch. Topic `waiver` will not find an authoritative included waiver issue.
-4. **Single-Jira planner**: select `DEMO-102`, generate a plan. Each candidate scenario traces to a claim, evidence ID and source origin. Existing before/after URT records are preserved separately.
-5. **Revocation gate**: click **Flag for review** inside any case; enter a note. The append-only review draft immediately removes the case from normal discovery and evidence retrieval. Use **Reset sandbox** to restore the original fictional dataset. A real publication approval flow is intentionally not simulated.
+## What this project is *not*
 
-## Architecture
+- It does not connect to real Jira, Perforce, PV, URT, OpenAI APIs, vector databases or proprietary engineering systems.
+- It does not fabricate executable SystemVerilog/Tcl tests or assert that generated scenarios have passed.
+- It does not authenticate reviewers or establish enterprise authorization. Single-user local review events are a *demonstration*, not formal engineer sign-off.
+- It does not guarantee that a source quote proves a technical claim. Real engineering review is essential.
+- A reviewed hypothesis is not a confirmed root cause; a test suggestion is not executed coverage.
 
-```text
-Fictional original investigation report
-  └─ SQLite runs + immutable source evidence
-       └─ synthetic curated claims + reviewer caveats
-            ├─ readable case article
-            ├─ searchable technical cards
-            ├─ patch membership (manifest vs unverified link)
-            └─ structured test executions (reported vs direct log)
-                  └─ deterministic test-planning specifications
-                       └─ downloadable JSON with claim/evidence trace
-```
+## Open-source roadmap and contribution
 
-Backend: `knowledge.py` (SQLite schema, import fixtures, search, review gate, planner), `app.py` (standard-library HTTP server). Frontend: `static/` (HTML, CSS, plain JavaScript). Fixture: `demo_data/synthetic_cases.json`. Tests: `tests/test_demo.py`.
+The goal is a useful, **privacy-aware, auditable test-intelligence toolkit** that developers can adapt to their own authorized workflows. Planned work includes multi-source citations, reviewed claim revisions, human-labeled retrieval evaluation, generic coverage matrices, and template-backed test generation. See [ROADMAP](docs/ROADMAP.md) and [CONTRIBUTING](CONTRIBUTING.md). Bug reports, small improvements and synthetic fixtures are welcome.
 
-## Scope / honest limitations
+The project is licensed under [MIT](LICENSE). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md). **Do not submit private source artifacts in issues or pull requests.**
 
-- **Not** the complete company investigator implementation: there is no real Jira/P4/URT data import, LLM, embedding/vector search, authenticated multiuser review, production ACL, or live test execution.
-- Search is **lexical**, not semantic or hybrid. Its purpose is to show how article/cards resolve to structured claims, not benchmark retrieval quality.
-- Test plans are deterministic **candidate specifications**, **not executable SystemVerilog/Tcl suites**. They contain objectives, conditions, expected checks and links to synthetic reviewed evidence; an engineer must design fixtures/oracles and validate before execution.
-- Source origin and result provenance are explicit. A `jira_reported` PV pass is not equivalent to directly verified URT output.
-- Patch membership uses exact fictional manifest records, never similarity alone. Unverified release links are shown separately.
-- Review events are immutable draft entries and make an edition undiscoverable; full reviewer authentication, corrected-claim promotion, re-signoff, and edition activation require enterprise integration.
-- Web server binds to **127.0.0.1**, is intended for local demonstration only, and must not be internet-exposed.
+---
 
-## Planned next steps in the real project
-
-Preserve the existing `jr` investigator. Add binding from its frozen run/report IDs and engineer-reviewed F-items to the knowledge contracts; implement source-aware review and corrections, explicit case editions, URT execution ingestion with proper snapshots, PostgreSQL persistence, hybrid retrieval, and authorized test-generation adapters. Security and migration approvals must precede shared PV Assist/Cursor publication.
-
-Based on the user-supplied *Jira Engineering Knowledge & Test Intelligence* implementation plan. This repository contains independently developed, fabricated demonstration data—not copied proprietary project contents.
+*Jira Knowledge Lab is an independent, early-stage public demo. It is not affiliated with or endorsed by Atlassian, OpenAI or any commercial EDA vendor. It was developed from general engineering knowledge-management concepts and uses invented case data exclusively.*

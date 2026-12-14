@@ -1,12 +1,27 @@
-name: Synthetic demo tests
-on: [push, pull_request]
+name: Python tests and offline contract checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Run dependency-free unit tests
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
         run: python -m unittest discover -s tests -v
+      - name: Portable knowledge-pack validation
+        run: python oss_cli.py validate-pack demo_data/synthetic_cases.json
+      - name: Import and retrieval smoke checks
+        run: |
+          python oss_cli.py --db .local/ci.sqlite3 import-pack demo_data/synthetic_cases.json
+          python oss_cli.py --db .local/ci.sqlite3 evaluate --k 5
