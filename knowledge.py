@@ -48,12 +48,12 @@ def connect(db: str | Path = DEFAULT_DB):
         conn.close()
 
 
-def initialize(db: str | Path = DEFAULT_DB, *, reset: bool = False) -> None:
+def initialize(db: str | Path = DEFAULT_DB, *, reset: bool = False, seed_demo: bool = True) -> None:
     if reset and Path(db).exists():
         Path(db).unlink()
     with connect(db) as cx:
         cx.executescript(SCHEMA)
-        if cx.execute('SELECT count(*) FROM cases').fetchone()[0]:
+        if cx.execute('SELECT count(*) FROM cases').fetchone()[0] or not seed_demo:
             return
         sample = json.loads(DATA.read_text(encoding='utf-8'))
         for case in sample['cases']:
@@ -132,7 +132,7 @@ def plan_patch(patch: str, topic: str = 'waiver', *, include_leads: bool = False
     verified = [m for m in members if m['verified'] and m['active']]
     unverified = [m for m in members if not m['verified']]
     applicable = [m for m in verified if _topic_matches(m['issue_key'], topic, db)]
-    return _compose_plan('patch',patch,applicable,unverified,include_leads,db)
+    return _compose_plan('patch',patch,applicable,unverified,include_leads,db,topic=topic)
 
 
 def _topic_matches(issue_key: str, topic: str, db: str | Path) -> bool:
@@ -149,14 +149,20 @@ def plan_jira(issue_key: str, *, include_leads: bool = False, db: str | Path = D
     if not detail['active']: raise ValueError('Case edition inactive; no knowledge-backed plan can be generated.')
     with connect(db) as cx:
         memberships=rows(cx,'SELECT patch,change_id,provenance,verified FROM memberships WHERE issue_key=?',(issue_key,))
-    return _compose_plan('jira',issue_key,[{'issue_key':issue_key,'title':detail['title'],'provenance':'requested synthetic Jira','change_id':None}],memberships and [m for m in memberships if not m['verified']] or [],include_leads,db)
+    return _compose_plan('jira',issue_key,[{'issue_key':issue_key,'title':detail['title'],'provenance':'requested synthetic Jira','change_id':None}],memberships and [m for m in memberships if not m['verified']] or [],include_leads,db,topic='issue-scoped')
 
 
-def _compose_plan(mode: str, target: str, items: list[dict], unverified: list[dict], include_leads: bool, db: str | Path) -> dict[str,Any]:
+def _compose_plan(mode: str, target: str, items: list[dict], unverified: list[dict], include_leads: bool, db: str | Path, *, topic: str) -> dict[str,Any]:
     case_ids=[i['issue_key'] for i in items]
     scenarios=[]
+    observed_executions=[]
     with connect(db) as cx:
         for key in case_ids:
+            for run in rows(cx, '''SELECT x.execution_id,x.issue_key,x.test_id,x.build,x.outcome,x.provenance,x.direct_log_verified,x.evidence_id,e.origin AS source_origin
+                FROM test_executions x JOIN evidence e ON e.evidence_id=x.evidence_id
+                WHERE x.issue_key=? ORDER BY x.execution_id''',(key,)):
+                run['verification_status']='DIRECT_LOG_CHECKED' if run['direct_log_verified'] else 'REPORTED_ONLY'
+                observed_executions.append(run)
             for record in rows(cx,'''SELECT s.*, f.knowledge_class,f.statement,f.caveat,f.evidence_id,e.origin FROM scenarios s JOIN claims f USING(claim_id) JOIN evidence e ON e.evidence_id=f.evidence_id JOIN cases c ON c.issue_key=s.issue_key WHERE s.issue_key=? AND c.active=1 AND f.edition=c.edition ORDER BY s.scenario_id''',(key,)):
                 if record['knowledge_class'] in ('reviewed_hypothesis','test_suggestion') and not include_leads:
                     continue
@@ -168,7 +174,7 @@ def _compose_plan(mode: str, target: str, items: list[dict], unverified: list[di
         if identity not in grouped:
             grouped[identity]={'test_id':s['scenario_id'],'title':s['title'],'condition':s['condition'],'expected_oracle':s['oracle'],'status':'PROPOSED_NOT_EXECUTED','risk':s['rationale'],'trace':[]}
         grouped[identity]['trace'].append({'issue_key':s['issue_key'],'claim_id':s['claim_id'],'evidence_id':s['evidence_id'],'source_origin':s['origin'],'knowledge_class':s['knowledge_class'],'caveat':s['caveat']})
-    return {'mode':mode,'target':target,'topic':'waiver' if mode=='patch' else 'issue-scoped','included_cases':case_ids,'membership_evidence':[{'issue_key':i['issue_key'],'change_id':i.get('change_id'),'provenance':i.get('provenance')} for i in items], 'unverified_patch_links':unverified,'generated_tests':list(grouped.values()),'coverage_note':'Scenario suggestions are not proof of historical coverage. PV/URT results must be checked separately.','execution_status':'NOT_RUN','generation_type':'deterministic planning-spec demo, no RTL/Tcl execution'}
+    return {'mode':mode,'target':target,'topic':topic,'included_cases':case_ids,'membership_evidence':[{'issue_key':i['issue_key'],'change_id':i.get('change_id'),'provenance':i.get('provenance')} for i in items], 'unverified_patch_links':unverified,'observed_test_executions':observed_executions,'generated_tests':list(grouped.values()),'coverage_note':'Scenario suggestions are not proof of historical coverage. PV/URT results must be checked separately.','execution_status':'NOT_RUN','generation_type':'deterministic planning-spec demo, no RTL/Tcl execution'}
 
 
 def review_decision(claim_id: str, verdict: str, note: str, proposed_statement: str = '', db: str | Path = DEFAULT_DB) -> dict[str,Any]:
