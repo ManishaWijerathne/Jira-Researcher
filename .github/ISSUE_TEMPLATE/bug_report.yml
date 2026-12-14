@@ -1,5 +1,5 @@
 name: Bug report
-about: Reproducible defect using synthetic data only
+description: Reproducible defect using synthetic data only
 labels: []
 body:
   - type: markdown
