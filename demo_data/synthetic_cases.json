@@ -1,0 +1,377 @@
+{
+  "cases": [
+    {
+      "issue_key": "DEMO-101",
+      "title": "WDF name representation breaks waiver matching",
+      "overview": "Exported WDF object names differed from the consumer matching representation, resulting in unapplied waivers.",
+      "article": "## Symptom\nSome waivers were reported as not applying during WDF import.\n\n## Mechanism\nAn internal synthetic reproducer shows different separators and suffixes in object identities; this is a reviewed hypothesis, not a proven root cause.\n\n## Fix\nFictional change CL-D101 describes stable IDC object naming in the VARIABLE_NAME field.\n\n## Validation\nA Jira-style comment reports a PV pass; direct execution logs were not retrieved.\n\n## Risk\nCompare source and consumer representations, including fallback and deliberately nonmatching entries.",
+      "run_key": "RUN-D101-A",
+      "snapshot_sha": "sha256:synthetic-101",
+      "raw_report": {
+        "marker": "SYNTHETIC_DEMO",
+        "original_findings": 4,
+        "gaps": [
+          "customer_original_files",
+          "direct_urt_logs"
+        ]
+      },
+      "evidence": [
+        {
+          "id": "E101-1",
+          "type": "jira_comment",
+          "origin": "jira_reported",
+          "label": "description: DEMO-101",
+          "quote": "Waiver file loaded but 0 of 8 expected waivers were applied.",
+          "evidence_level": "reported_only"
+        },
+        {
+          "id": "E101-2",
+          "type": "testcase_file",
+          "origin": "internal_reproducer",
+          "label": "reproducer/waiver.tcl",
+          "quote": "set_waiver synthetic.wdf -report synthetic_waivers.log",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E101-3",
+          "type": "p4_change",
+          "origin": "developer_change",
+          "label": "CL-D101",
+          "quote": "Emit stable IDC object names under VARIABLE_NAME.",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E101-4",
+          "type": "jira_comment",
+          "origin": "jira_reported",
+          "label": "PV proof comment",
+          "quote": "PV suite case_wdf_1: PASSES on PATCH-DEMO-A.",
+          "evidence_level": "reported_only"
+        }
+      ],
+      "claims": [
+        {
+          "id": "C101-1",
+          "topic": "waiver symptom",
+          "statement": "The synthetic issue reports that waiver-file loading succeeded while no entries applied.",
+          "class": "verified_fact",
+          "evidence_id": "E101-1",
+          "caveat": "A Jira report is not direct independent execution evidence."
+        },
+        {
+          "id": "C101-2",
+          "topic": "fix intelligence",
+          "statement": "Change CL-D101 describes stable IDC object-name emission under VARIABLE_NAME.",
+          "class": "verified_fact",
+          "evidence_id": "E101-3",
+          "caveat": "Change description only; implementation diff is not inspected."
+        },
+        {
+          "id": "C101-3",
+          "topic": "root cause hypothesis",
+          "statement": "Different hierarchy delimiters may explain unmatched WDF waiver names.",
+          "class": "reviewed_hypothesis",
+          "evidence_id": "E101-2",
+          "caveat": "Internal reproducer is not the customer environment."
+        },
+        {
+          "id": "C101-4",
+          "topic": "PV validation",
+          "statement": "A comment reports that PV suite case_wdf_1 passed; actual run output is unavailable.",
+          "class": "verified_fact",
+          "evidence_id": "E101-4",
+          "caveat": "Reported pass, not independently checked log."
+        }
+      ],
+      "patch_memberships": [
+        {
+          "patch": "PATCH-DEMO-A",
+          "change": "CL-D101",
+          "verified": true,
+          "source": "synthetic patch manifest"
+        },
+        {
+          "patch": "PATCH-DEMO-B",
+          "change": "CL-D101",
+          "verified": false,
+          "source": "unverified release-container link"
+        }
+      ],
+      "test_executions": [
+        {
+          "id": "T101-1",
+          "test_id": "case_wdf_1",
+          "build": "PATCH-DEMO-A",
+          "outcome": "PASS",
+          "provenance": "jira_reported",
+          "direct_log_verified": false,
+          "evidence_id": "E101-4"
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "TC-WDF-IDENTITY",
+          "title": "WDF object identity consistency",
+          "condition": "Generate synthetic object names with normal, escaped, and indexed hierarchy.",
+          "oracle": "WDF identity matches the documented consumer contract and unrelated objects remain unwaived.",
+          "rationale": "Object identity mismatch risk",
+          "claim_id": "C101-2"
+        },
+        {
+          "id": "TC-WDF-LOADED",
+          "title": "Loaded vs applied waivers",
+          "condition": "Enable WDF loading with one matching and one non-matching waiver entry.",
+          "oracle": "Log distinguishes loaded file from successfully applied entries.",
+          "rationale": "Previously reported 0 applied after loading.",
+          "claim_id": "C101-1"
+        },
+        {
+          "id": "TC-WDF-DELIMITERS",
+          "title": "Delimiter transformation hypothesis",
+          "condition": "Compare dotted names and slash-separated transformed hierarchy.",
+          "oracle": "Characterization result is recorded; do not assume equivalence without specification.",
+          "rationale": "Exploratory lead from internal reproducer",
+          "claim_id": "C101-3"
+        }
+      ]
+    },
+    {
+      "issue_key": "DEMO-102",
+      "title": "Message field change invalidates waiver filter",
+      "overview": "A change to a violation message attribute made a previous waiver filter stop matching.",
+      "article": "## Symptom\nThe synthetic waiver rule matches on ExprSize=6, while the new diagnostic contains ExprSize=7.\n\n## Fix\nCL-D102 updates the field calculation and documents expected behavior.\n\n## Validation\nTwo directly verified synthetic regression executions distinguish pre-fix failure and post-fix pass.\n\n## Regression lesson\nVerify filter stability and intended waiver behavior when violation field values change.",
+      "run_key": "RUN-D102-A",
+      "snapshot_sha": "sha256:synthetic-102",
+      "raw_report": {
+        "marker": "SYNTHETIC_DEMO",
+        "original_findings": 3,
+        "gaps": []
+      },
+      "evidence": [
+        {
+          "id": "E102-1",
+          "type": "testcase_log",
+          "origin": "regression_record",
+          "label": "tests/message_before.log",
+          "quote": "Expected ExprSize=6; got ExprSize=7; waiver not applied.",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E102-2",
+          "type": "p4_change",
+          "origin": "developer_change",
+          "label": "CL-D102",
+          "quote": "Adjusted ExprSize attribute computation and updated golden regression output.",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E102-3",
+          "type": "urt_result",
+          "origin": "regression_record",
+          "label": "URT-DEMO-102",
+          "quote": "CASE-102 failed on BUILD-BEFORE; passed on BUILD-AFTER.",
+          "evidence_level": "source_verified"
+        }
+      ],
+      "claims": [
+        {
+          "id": "C102-1",
+          "topic": "waiver mechanism",
+          "statement": "A change in the ExprSize matching field left the existing synthetic waiver unapplied.",
+          "class": "confirmed_conclusion",
+          "evidence_id": "E102-1",
+          "caveat": "Observed for the synthetic fixture, not all waiver patterns."
+        },
+        {
+          "id": "C102-2",
+          "topic": "fix intelligence",
+          "statement": "CL-D102 adjusts the ExprSize calculation and expected regression output.",
+          "class": "verified_fact",
+          "evidence_id": "E102-2",
+          "caveat": ""
+        },
+        {
+          "id": "C102-3",
+          "topic": "URT verification",
+          "statement": "A synthetic URT record shows failure before and pass after the fix.",
+          "class": "verified_fact",
+          "evidence_id": "E102-3",
+          "caveat": ""
+        }
+      ],
+      "patch_memberships": [
+        {
+          "patch": "PATCH-DEMO-A",
+          "change": "CL-D102",
+          "verified": true,
+          "source": "synthetic patch manifest"
+        }
+      ],
+      "test_executions": [
+        {
+          "id": "T102-1",
+          "test_id": "CASE-102",
+          "build": "BUILD-BEFORE",
+          "outcome": "FAIL",
+          "provenance": "direct_synthetic_urt_log",
+          "direct_log_verified": true,
+          "evidence_id": "E102-3"
+        },
+        {
+          "id": "T102-2",
+          "test_id": "CASE-102",
+          "build": "BUILD-AFTER",
+          "outcome": "PASS",
+          "provenance": "direct_synthetic_urt_log",
+          "direct_log_verified": true,
+          "evidence_id": "E102-3"
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "TC-MESSAGE-FIELD",
+          "title": "Waiver matching field change",
+          "condition": "Run with ExprSize=6 and ExprSize=7 diagnostic identities.",
+          "oracle": "Apply a waiver only when the expected matching field satisfies the documented compatibility rule.",
+          "rationale": "Test regression caused by field change.",
+          "claim_id": "C102-1"
+        },
+        {
+          "id": "TC-MESSAGE-GOLDEN",
+          "title": "Post-fix golden result",
+          "condition": "Run CASE-102 against patched build.",
+          "oracle": "Exact result matches reviewed gold; no unintended waiver changes.",
+          "rationale": "Direct synthetic URT pass after fix.",
+          "claim_id": "C102-3"
+        }
+      ]
+    },
+    {
+      "issue_key": "DEMO-103",
+      "title": "Waiver Tcl command in inactive branch",
+      "overview": "A waiver command present in a Tcl script was inside an inactive branch, producing a misleading apparent configuration.",
+      "article": "## Symptom\nA script contains waiver configuration text but does not execute it because the conditional path is disabled.\n\n## Mechanism\nThe synthetic log confirms the inactive Tcl branch. Presence of a command is not evidence of execution.\n\n## Fix\nCL-D103 moves active waiver initialization into the executed setup flow.\n\n## Tests\nCheck active and inactive configurations separately.",
+      "run_key": "RUN-D103-A",
+      "snapshot_sha": "sha256:synthetic-103",
+      "raw_report": {
+        "marker": "SYNTHETIC_DEMO",
+        "original_findings": 2,
+        "gaps": []
+      },
+      "evidence": [
+        {
+          "id": "E103-1",
+          "type": "tcl_file",
+          "origin": "internal_reproducer",
+          "label": "configs/flow.tcl",
+          "quote": "if {0} { source waiver_setup.tcl }",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E103-2",
+          "type": "testcase_log",
+          "origin": "regression_record",
+          "label": "logs/setup_trace.log",
+          "quote": "Skipped inactive branch; waiver initialization not executed.",
+          "evidence_level": "source_verified"
+        },
+        {
+          "id": "E103-3",
+          "type": "p4_change",
+          "origin": "developer_change",
+          "label": "CL-D103",
+          "quote": "Move waiver initialization into active setup path.",
+          "evidence_level": "source_verified"
+        }
+      ],
+      "claims": [
+        {
+          "id": "C103-1",
+          "topic": "Tcl execution context",
+          "statement": "The waiver setup command is present but inactive in the inspected synthetic Tcl flow.",
+          "class": "verified_fact",
+          "evidence_id": "E103-1",
+          "caveat": "Static branch condition is explicit."
+        },
+        {
+          "id": "C103-2",
+          "topic": "flow behavior",
+          "statement": "The synthetic setup trace reports that the waiver initialization was skipped.",
+          "class": "verified_fact",
+          "evidence_id": "E103-2",
+          "caveat": ""
+        },
+        {
+          "id": "C103-3",
+          "topic": "fix intelligence",
+          "statement": "CL-D103 moves waiver initialization into active setup.",
+          "class": "verified_fact",
+          "evidence_id": "E103-3",
+          "caveat": ""
+        }
+      ],
+      "patch_memberships": [
+        {
+          "patch": "PATCH-DEMO-B",
+          "change": "CL-D103",
+          "verified": true,
+          "source": "synthetic patch manifest"
+        }
+      ],
+      "test_executions": [],
+      "scenarios": [
+        {
+          "id": "TC-TCL-ACTIVE",
+          "title": "Waiver command execution context",
+          "condition": "Exercise both inactive and active setup branches.",
+          "oracle": "Only the active branch should affect waiver state; report logs confirm execution.",
+          "rationale": "Avoid confusing command presence with execution.",
+          "claim_id": "C103-1"
+        }
+      ]
+    },
+    {
+      "issue_key": "DEMO-104",
+      "title": "CDC synchronization report formatting change",
+      "overview": "An unrelated CDC report formatting issue included in the demo patch to test topical filtering.",
+      "article": "## Symptom\nA CDC report column ordering change caused an output-diff mismatch.\n\n## Fix\nCL-D104 adjusts the report formatting. This issue is intentionally unrelated to waiver tests.",
+      "run_key": "RUN-D104-A",
+      "snapshot_sha": "sha256:synthetic-104",
+      "raw_report": {
+        "marker": "SYNTHETIC_DEMO",
+        "original_findings": 1,
+        "gaps": []
+      },
+      "evidence": [
+        {
+          "id": "E104-1",
+          "type": "p4_change",
+          "origin": "developer_change",
+          "label": "CL-D104",
+          "quote": "Changed CDC report column order for generated text reports.",
+          "evidence_level": "source_verified"
+        }
+      ],
+      "claims": [
+        {
+          "id": "C104-1",
+          "topic": "CDC reporting",
+          "statement": "The synthetic fix changes the order of CDC report columns.",
+          "class": "verified_fact",
+          "evidence_id": "E104-1",
+          "caveat": ""
+        }
+      ],
+      "patch_memberships": [
+        {
+          "patch": "PATCH-DEMO-A",
+          "change": "CL-D104",
+          "verified": true,
+          "source": "synthetic patch manifest"
+        }
+      ],
+      "test_executions": [],
+      "scenarios": []
+    }
+  ]
+}
