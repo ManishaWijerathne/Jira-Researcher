@@ -1,0 +1,14 @@
+{
+  "description": "Small, fictional smoke-check corpus. Not a real-world RAG benchmark.",
+  "queries": [
+    {"query": "VARIABLE_NAME", "expected_cases": ["DEMO-101"]},
+    {"query": "ExprSize", "expected_cases": ["DEMO-102"]},
+    {"query": "CDC", "expected_cases": ["DEMO-104"]},
+    {"query": "Tcl", "expected_cases": ["DEMO-103"]},
+    {"query": "waiver", "expected_cases": ["DEMO-101", "DEMO-102", "DEMO-103"]},
+    {"query": "WDF", "expected_cases": ["DEMO-101"]},
+    {"query": "delimiter", "expected_cases": [], "include_leads": false},
+    {"query": "delimiter", "expected_cases": ["DEMO-101"], "include_leads": true},
+    {"query": "unrelated_cryptocurrency", "expected_cases": []}
+  ]
+}
